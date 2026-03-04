@@ -20,57 +20,66 @@ This project demonstrates a complete infrastructure-as-code pipeline with GitOps
 
 ```mermaid
 flowchart TD
+    subgraph external["External Services"]
+        github[GitHub]
+        letsencrypt[Let's Encrypt]
+    end
+
     subgraph azure["Microsoft Azure"]
-        aks[AKS Cluster]
         kv[Key Vault]
         sa[Storage Account]
+        
+        subgraph aks["AKS Cluster"]
+            flux[Flux]
+            traefik[Traefik]
+            certmgr[Cert-Manager]
+            prom[Prometheus]
+            grafana[Grafana]
+            
+            subgraph customer1["Customer 1"]
+                n8n1[n8n]
+                db1[(PostgreSQL)]
+            end
+            
+            subgraph customer2["Customer 2"]
+                n8n2[n8n]
+                db2[(PostgreSQL)]
+            end
+            
+            subgraph customer3["Customer 3"]
+                n8n3[n8n]
+                db3[(PostgreSQL)]
+            end
+        end
     end
 
-    subgraph gitops["GitOps (FluxCD)"]
-        flux[Flux]
-        traefik[Traefik Ingress]
-        certmgr[Cert-Manager]
-    end
-
-    subgraph databases["Data Layer"]
-        cnpg[CloudNativePG]
-        postgres[(PostgreSQL)]
-    end
-
-    subgraph monitoring["Observability"]
-        prom[Prometheus]
-        grafana[Grafana]
-    end
-
-    subgraph customers["Customers"]
-        n8n1[n8n - Customer 1]
-        n8n2[n8n - Customer 2]
-        n8n3[n8n - Customer 3]
-    end
-
-    git --> flux
-    flux --> traefik
-    flux --> certmgr
-    flux --> cnpg
-    flux --> n8n1
-    flux --> n8n2
-    flux --> n8n3
-    flux --> prom
-    flux --> grafana
-
+    github -->|sync| flux
+    letsencrypt -->|TLS certs| certmgr
+    flux -->|deploys| traefik
+    flux -->|deploys| certmgr
+    flux -->|deploys| prom
+    flux -->|deploys| grafana
+    flux -->|deploys| n8n1
+    flux -->|deploys| n8n2
+    flux -->|deploys| n8n3
+    flux -->|deploys| db1
+    flux -->|deploys| db2
+    flux -->|deploys| db3
+    
     certmgr -->|TLS| traefik
     traefik --> n8n1
     traefik --> n8n2
     traefik --> n8n3
-
-    cnpg --> postgres
-    n8n1 --> postgres
-    n8n2 --> postgres
-    n8n3 --> postgres
-
+    
+    n8n1 --> db1
+    n8n2 --> db2
+    n8n3 --> db3
+    
     prom --> grafana
     n8n1 --> prom
     n8n2 --> prom
     n8n3 --> prom
-    postgres --> prom
+    db1 --> prom
+    db2 --> prom
+    db3 --> prom
 ```
